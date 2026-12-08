@@ -30,27 +30,35 @@ jobs:
           echo "=== Repository Root Contents ==="
           ls -la
 
-          # यदि settings.gradle.kts मौजूद है और :app का projectDir सेट नहीं है, तो रूट (.) पर सेट करें
           if [ -f settings.gradle.kts ]; then
             if ! grep -q 'project(":app").projectDir' settings.gradle.kts; then
               echo "Configuring :app projectDir to root (.) in settings.gradle.kts..."
               printf '\nproject(":app").projectDir = file(".")\n' >> settings.gradle.kts
             fi
+            echo "=== settings.gradle.kts ==="
+            cat settings.gradle.kts
           fi
 
-          # यदि gradlew मौजूद है तो उसे executable बनाएं
           if [ -f gradlew ]; then
             chmod +x gradlew
             echo "GRADLE_CMD=./gradlew" >> $GITHUB_ENV
           else
-            echo "gradlew not found at root; using system gradle"
             echo "GRADLE_CMD=gradle" >> $GITHUB_ENV
           fi
 
       - name: Build Debug APK
+        id: build_apk
+        continue-on-error: true
         run: |
-          set -e
-          $GRADLE_CMD assembleDebug --stacktrace --no-daemon
+          set -o pipefail
+          $GRADLE_CMD assembleDebug --stacktrace --no-daemon 2>&1 | tee build.log
+
+      - name: Show main error summary if build failed
+        if: steps.build_apk.outcome == 'failure'
+        run: |
+          echo "=== Key Failure Lines ==="
+          grep -E "(FAILURE:|What went wrong:|Execution failed for task|Could not|Unresolved|e: )" build.log | head -n 30 || tail -n 30 build.log
+          exit 1
 
       - name: Locate generated APK files
         run: |
