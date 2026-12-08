@@ -1,0 +1,2 @@
+-keep class com.google.ai.client.generativeai.** { *; }
+-keep class com.ultron.assistant.data.local.** { *; }
