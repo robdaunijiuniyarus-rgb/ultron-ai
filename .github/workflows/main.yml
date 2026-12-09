@@ -24,13 +24,15 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Inspect repository and auto-configure Gradle paths
+      - name: Inspect repository and fix settings.gradle.kts conflict
         run: |
           set -e
           if [ -f settings.gradle.kts ]; then
-            if ! grep -q 'project(":app").projectDir' settings.gradle.kts; then
-              printf '\nproject(":app").projectDir = file(".")\n' >> settings.gradle.kts
-            fi
+            # :app के projectDir टकराव को हटाएं ताकि [:, :app] एक ही डायरेक्टरी पर न टकराएं
+            sed -i '/project(":app")\.projectDir/d' settings.gradle.kts
+            sed -i '/include(":app")/d' settings.gradle.kts
+            echo "=== Updated settings.gradle.kts ==="
+            cat settings.gradle.kts
           fi
 
           if [ -f gradlew ]; then
@@ -58,6 +60,7 @@ jobs:
 
       - name: Locate generated APK files
         run: |
+          echo "=== Searching for generated APK files ==="
           find . -type f -name "*.apk" -print
 
       - name: Upload APK
@@ -68,3 +71,4 @@ jobs:
             **/*.apk
             !**/intermediates/**
           if-no-files-found: error
+
